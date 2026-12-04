@@ -43,7 +43,7 @@ VLOOKUP work in every version) · Python (openpyxl builder)
 | `data/orders_SAMPLE.csv` | The 30 SAMPLE Oct 2026 orders |
 | `src/generate_sample_data.py` | Generates the sample CSVs (deterministic, seed 42) |
 | `src/build_workbook.py` | Builds the workbook with live formulas throughout |
-| `src/checks.py` | Checks as code — 31 checks, all passing |
+| `src/checks.py` | Checks as code — 38 checks, all passing |
 | `requirements.txt` | Pinned Python dependency (`openpyxl==3.1.2`) |
 
 ## Verified numbers
@@ -56,13 +56,15 @@ VLOOKUP work in every version) · Python (openpyxl builder)
 | Orders with a discount | 12 (5 at 10%, 7 at 5%) |
 | Top category by gross | Groceries, PKR 46,020 |
 | Top region by gross | Clifton, PKR 40,100 |
-| Checks | 31 passing (`python3 src/checks.py`) |
+| Checks | 38 passing (`python3 src/checks.py`) |
 
-Verification: `python3 src/checks.py` (31 checks pass) plus an
-independent reopen of the workbook — 5 sheets in order, all 30
-Orders rows carrying all 6 formula columns, Summary KPIs and both
-tables as formulas, all 10 Lab examples live with expected results
-matching Python-recomputed values.
+Verification: `python3 src/checks.py` (38 checks pass: 31 formula /
+value checks plus 7 LibreOffice recalc checks that prove the formulas
+actually compute the numbers above) plus an independent reopen of the
+workbook — 5 sheets in order, all 30 Orders rows carrying all 6
+formula columns, Summary KPIs and both tables as formulas, all 10
+Lab examples live with expected results matching Python-recomputed
+values.
 
 ## How to run it
 
@@ -99,6 +101,12 @@ matching Python-recomputed values.
   not a real shop's.
 - **XLOOKUP needs Microsoft 365 / Excel 2021+.** INDEX+MATCH and
   VLOOKUP work in every version — that is why all three are taught.
+  The Orders lookup columns use INDEX+MATCH, so the workbook
+  recalculates in every engine including LibreOffice; XLOOKUP is
+  taught in the Formula Lab. LibreOffice before 25.2 has no XLOOKUP
+  at all, so that one Lab example cell shows `#NAME?` there — the
+  function itself is correct for Excel 365, and every other cell in
+  the workbook computes in LibreOffice too.
 - **20 products / 30 orders, Oct 2026.** The Summary tables list
   exactly the 5 categories and 4 regions in the sample data; new
   categories or regions need a row added to the Summary table.
@@ -111,5 +119,6 @@ matching Python-recomputed values.
 openpyxl writes formulas without cached results, so a viewer that
 does not calculate (some web previews) may show 0 until Excel or
 Sheets recalculates on open. The formulas themselves are verified by
-`src/checks.py`, and every expected result is listed in the Formula
-Lab sheet.
+`src/checks.py`, which now includes a LibreOffice recalc proving the
+formulas compute the verified numbers above, and every expected
+result is listed in the Formula Lab sheet.

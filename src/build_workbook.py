@@ -8,6 +8,16 @@ with its expected result beside it, recomputed here from the CSVs).
 openpyxl writes formulas, it does not evaluate them — so checks.py
 recomputes every expected value in Python and verifies the formula
 strings, rather than trusting cached values that do not exist.
+
+Formula spelling matters (verified 2026-12-04 with a LibreOffice
+24.2 recalc): the post-2007 "future" functions MUST be written with
+the _xlfn. prefix or LibreOffice shows #NAME? — _xlfn.IFS,
+_xlfn.CONCAT, _xlfn.XLOOKUP (that is also how Excel itself stores
+them). SUMIFS / COUNTIFS / AVERAGEIFS are base functions since Excel
+2007: write them PLAIN — the _xlfn. prefix BREAKS them in
+LibreOffice. XLOOKUP has no LibreOffice support before 25.2, so the
+Orders lookup columns use INDEX+MATCH (works in every engine) and
+XLOOKUP is taught in the Formula Lab only.
 """
 
 import csv
@@ -41,7 +51,7 @@ guide["A1"].font = Font(bold=True, size=14)
 guide_rows = [
     ("Sheet", "What it teaches"),
     ("Products", "The lookup table: 20 SAMPLE products with price, category, supplier."),
-    ("Orders", "30 SAMPLE Oct 2026 orders. Columns G–L are LIVE formulas — change a ProductID or Qty and the row recalculates."),
+    ("Orders", "30 SAMPLE Oct 2026 orders. Columns G–L are LIVE formulas — change a ProductID or Qty and the row recalculates. Lookups here use INDEX+MATCH so the sheet recalculates in every engine, including LibreOffice; XLOOKUP is taught in the Formula Lab."),
     ("Summary", "COUNTIFS / SUMIFS / AVERAGEIFS tables by category and region, plus KPI formulas over the Orders sheet."),
     ("Formula Lab", "10 techniques, each as a live formula with its expected result beside it. XLOOKUP is shown first; INDEX+MATCH and VLOOKUP are shown as the compatible alternatives."),
     ("Note", "XLOOKUP needs Microsoft 365 / Excel 2021+. INDEX+MATCH and VLOOKUP work in every version — that is why all three are taught."),
@@ -62,7 +72,7 @@ for col, w in zip("ABCDE", (12, 30, 16, 18, 18)):
 
 ord_ws = wb.create_sheet("Orders")
 ord_ws.append(["OrderID", "Date", "ProductID", "Qty", "Customer", "Region",
-               "Product (XLOOKUP)", "Unit Price (XLOOKUP)", "Line Total",
+               "Product (INDEX+MATCH)", "Unit Price (INDEX+MATCH)", "Line Total",
                "Category (INDEX+MATCH)", "Discount % (IFS)", "Net Total"])
 for i, o in enumerate(orders, start=2):
     ord_ws.cell(row=i, column=1, value=o["order_id"])
@@ -73,11 +83,11 @@ for i, o in enumerate(orders, start=2):
     ord_ws.cell(row=i, column=4, value=int(o["qty"]))
     ord_ws.cell(row=i, column=5, value=o["customer"])
     ord_ws.cell(row=i, column=6, value=o["region"])
-    ord_ws.cell(row=i, column=7, value=f'=XLOOKUP(C{i},Products!$A:$A,Products!$B:$B)')
-    ord_ws.cell(row=i, column=8, value=f'=XLOOKUP(C{i},Products!$A:$A,Products!$D:$D)')
+    ord_ws.cell(row=i, column=7, value=f'=INDEX(Products!$B:$B,MATCH(C{i},Products!$A:$A,0))')
+    ord_ws.cell(row=i, column=8, value=f'=INDEX(Products!$D:$D,MATCH(C{i},Products!$A:$A,0))')
     ord_ws.cell(row=i, column=9, value=f'=D{i}*H{i}')
     ord_ws.cell(row=i, column=10, value=f'=INDEX(Products!$C:$C,MATCH(C{i},Products!$A:$A,0))')
-    ord_ws.cell(row=i, column=11, value=f'=IFS(D{i}>=10,0.1,D{i}>=5,0.05,TRUE,0)')
+    ord_ws.cell(row=i, column=11, value=f'=_xlfn.IFS(D{i}>=10,0.1,D{i}>=5,0.05,TRUE,0)')
     ord_ws.cell(row=i, column=12, value=f'=I{i}*(1-K{i})')
 for col, w in zip("ABCDEFGHIJKL", (10, 12, 11, 6, 16, 16, 28, 18, 12, 18, 14, 12)):
     ord_ws.column_dimensions[col].width = w
@@ -131,7 +141,7 @@ avg_groc_net = sum(price[o["product_id"]] * int(o["qty"]) * (1 - disc(int(o["qty
     sum(1 for o in orders if cat_of[o["product_id"]] == "Groceries")
 lab_rows = [
     ("XLOOKUP", "Find a product name from its ID",
-     '=XLOOKUP("PR-04",Products!$A:$A,Products!$B:$B)', "Washing Powder 3kg"),
+     '=_xlfn.XLOOKUP("PR-04",Products!$A:$A,Products!$B:$B)', "Washing Powder 3kg"),
     ("INDEX + MATCH", "Find a price from its ID (works in old Excel too)",
      '=INDEX(Products!$D:$D,MATCH("PR-04",Products!$A:$A,0))', 1250),
     ("VLOOKUP", "Find a supplier from its ID (exact match)",
@@ -141,7 +151,7 @@ lab_rows = [
     ("COUNTIFS", "Count orders from one region only",
      '=COUNTIFS(Orders!$F:$F,"Clifton")', clifton_n),
     ("IFS", "Discount rate for a bulk quantity of 12",
-     "=IFS(12>=10,0.1,12>=5,0.05,TRUE,0)", 0.1),
+     "=_xlfn.IFS(12>=10,0.1,12>=5,0.05,TRUE,0)", 0.1),
     ("IF (nested)", "Size label for the first order's quantity (4)",
      '=IF(Orders!D2>=10,"Bulk",IF(Orders!D2>=5,"Medium","Small"))', "Small"),
     ("AVERAGEIFS", "Average net value of Groceries orders",
@@ -149,7 +159,7 @@ lab_rows = [
     ("TEXT", "Format a date as text",
      '=TEXT(DATE(2026,10,1),"dd-mmm-yyyy")', "01-Oct-2026"),
     ("CONCAT", "Join order ID and product name",
-     '=CONCAT(Orders!A2," - ",Orders!G2)', "ORD-001 - Washing Powder 3kg"),
+     '=_xlfn.CONCAT(Orders!A2," - ",Orders!G2)', "ORD-001 - Washing Powder 3kg"),
 ]
 for row in lab_rows:
     lab.append(list(row))
