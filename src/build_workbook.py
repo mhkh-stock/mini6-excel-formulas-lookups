@@ -34,9 +34,28 @@ OUT.parent.mkdir(parents=True, exist_ok=True)
 
 products = list(csv.DictReader(open(ROOT / "data" / "products_SAMPLE.csv")))
 orders = list(csv.DictReader(open(ROOT / "data" / "orders_SAMPLE.csv")))
+if not products or not orders:
+    raise SystemExit("FAIL: products and orders CSVs must both have rows")
+_ids = [p["product_id"] for p in products]
+if len(set(_ids)) != len(_ids):
+    raise SystemExit("FAIL: duplicate product_id in products CSV")
+_unknown = sorted({o["product_id"] for o in orders} - set(_ids))
+if _unknown:
+    raise SystemExit(f"FAIL: orders reference unknown product_id(s): {_unknown}")
+for _o in orders:
+    if int(_o["qty"]) <= 0:
+        raise SystemExit(f"FAIL: order {_o['order_id']} has qty <= 0")
+for _p in products:
+    if int(_p["unit_price"]) <= 0:
+        raise SystemExit(f"FAIL: product {_p['product_id']} has price <= 0")
 price = {p["product_id"]: int(p["unit_price"]) for p in products}
 cat_of = {p["product_id"]: p["category"] for p in products}
 name_of = {p["product_id"]: p["product"] for p in products}
+supp_of = {p["product_id"]: p["supplier"] for p in products}
+# Summary groups are derived from the data, never typed in: a new
+# category or region in the CSVs gets its own Summary row.
+CATEGORIES = sorted({p["category"] for p in products})
+REGIONS = sorted({o["region"] for o in orders})
 
 
 def disc(q):
@@ -50,8 +69,8 @@ guide["A1"] = "Excel Advanced Formulas & Lookup Pack — SAMPLE"
 guide["A1"].font = Font(bold=True, size=14)
 guide_rows = [
     ("Sheet", "What it teaches"),
-    ("Products", "The lookup table: 20 SAMPLE products with price, category, supplier."),
-    ("Orders", "30 SAMPLE Oct 2026 orders. Columns G–L are LIVE formulas — change a ProductID or Qty and the row recalculates. Lookups here use INDEX+MATCH so the sheet recalculates in every engine, including LibreOffice; XLOOKUP is taught in the Formula Lab."),
+    ("Products", f"The lookup table: {len(products)} SAMPLE products with price, category, supplier."),
+    ("Orders", f"{len(orders)} SAMPLE orders. Columns G–L are LIVE formulas — change a ProductID or Qty and the row recalculates. Lookups here use INDEX+MATCH so the sheet recalculates in every engine, including LibreOffice; XLOOKUP is taught in the Formula Lab."),
     ("Summary", "COUNTIFS / SUMIFS / AVERAGEIFS tables by category and region, plus KPI formulas over the Orders sheet."),
     ("Formula Lab", "10 techniques, each as a live formula with its expected result beside it. XLOOKUP is shown first; INDEX+MATCH and VLOOKUP are shown as the compatible alternatives."),
     ("Note", "XLOOKUP needs Microsoft 365 / Excel 2021+. INDEX+MATCH and VLOOKUP work in every version — that is why all three are taught."),
@@ -111,17 +130,17 @@ summ.cell(row=r, column=1, value="By category").font = Font(bold=True)
 summ.cell(row=r, column=2, value="Orders")
 summ.cell(row=r, column=3, value="Gross (PKR)")
 summ.cell(row=r, column=4, value="Net (PKR)")
-for j, c in enumerate(["Groceries", "Household", "Electronics", "Stationery", "Personal Care"]):
+for j, c in enumerate(CATEGORIES):
     row = r + 1 + j
     summ.cell(row=row, column=1, value=c)
     summ.cell(row=row, column=2, value=f'=COUNTIFS(Orders!J:J,A{row})')
     summ.cell(row=row, column=3, value=f'=SUMIFS(Orders!I:I,Orders!J:J,A{row})')
     summ.cell(row=row, column=4, value=f'=SUMIFS(Orders!L:L,Orders!J:J,A{row})')
-r2 = r + 7
+r2 = r + 2 + len(CATEGORIES)
 summ.cell(row=r2, column=1, value="By region").font = Font(bold=True)
 summ.cell(row=r2, column=2, value="Orders")
 summ.cell(row=r2, column=3, value="Gross (PKR)")
-for j, reg in enumerate(["Gulshan", "Saddar", "Clifton", "North Nazimabad"]):
+for j, reg in enumerate(REGIONS):
     row = r2 + 1 + j
     summ.cell(row=row, column=1, value=reg)
     summ.cell(row=row, column=2, value=f'=COUNTIFS(Orders!F:F,A{row})')
@@ -133,33 +152,38 @@ summ.column_dimensions["D"].width = 16
 
 lab = wb.create_sheet("Formula Lab")
 lab.append(["Technique", "What it does", "Live example (formula)", "Expected result"])
-gross_groc = sum(price[o["product_id"]] * int(o["qty"]) for o in orders
-               if cat_of[o["product_id"]] == "Groceries")
-clifton_n = sum(1 for o in orders if o["region"] == "Clifton")
+_lab_pid = orders[0]["product_id"]
+_lab_cat = cat_of[_lab_pid]
+_lab_region = orders[0]["region"]
+_lab_cat_orders = [o for o in orders if cat_of[o["product_id"]] == _lab_cat]
+gross_groc = sum(price[o["product_id"]] * int(o["qty"]) for o in _lab_cat_orders)
+clifton_n = sum(1 for o in orders if o["region"] == _lab_region)
 avg_groc_net = sum(price[o["product_id"]] * int(o["qty"]) * (1 - disc(int(o["qty"])))
-                     for o in orders if cat_of[o["product_id"]] == "Groceries") / \
-    sum(1 for o in orders if cat_of[o["product_id"]] == "Groceries")
+                     for o in _lab_cat_orders) / len(_lab_cat_orders)
+_q0 = int(orders[0]["qty"])
+_size0 = "Bulk" if _q0 >= 10 else "Medium" if _q0 >= 5 else "Small"
 lab_rows = [
     ("XLOOKUP", "Find a product name from its ID",
-     '=_xlfn.XLOOKUP("PR-04",Products!$A:$A,Products!$B:$B)', "Washing Powder 3kg"),
+     f'=_xlfn.XLOOKUP("{_lab_pid}",Products!$A:$A,Products!$B:$B)', name_of[_lab_pid]),
     ("INDEX + MATCH", "Find a price from its ID (works in old Excel too)",
-     '=INDEX(Products!$D:$D,MATCH("PR-04",Products!$A:$A,0))', 1250),
+     f'=INDEX(Products!$D:$D,MATCH("{_lab_pid}",Products!$A:$A,0))', price[_lab_pid]),
     ("VLOOKUP", "Find a supplier from its ID (exact match)",
-     '=VLOOKUP("PR-04",Products!$A:$E,5,FALSE)', "CleanHome Ltd"),
+     f'=VLOOKUP("{_lab_pid}",Products!$A:$E,5,FALSE)', supp_of[_lab_pid]),
     ("SUMIFS", "Total gross sales for one category only",
-     '=SUMIFS(Orders!$I:$I,Orders!$J:$J,"Groceries")', gross_groc),
+     f'=SUMIFS(Orders!$I:$I,Orders!$J:$J,"{_lab_cat}")', gross_groc),
     ("COUNTIFS", "Count orders from one region only",
-     '=COUNTIFS(Orders!$F:$F,"Clifton")', clifton_n),
+     f'=COUNTIFS(Orders!$F:$F,"{_lab_region}")', clifton_n),
     ("IFS", "Discount rate for a bulk quantity of 12",
      "=_xlfn.IFS(12>=10,0.1,12>=5,0.05,TRUE,0)", 0.1),
-    ("IF (nested)", "Size label for the first order's quantity (4)",
-     '=IF(Orders!D2>=10,"Bulk",IF(Orders!D2>=5,"Medium","Small"))', "Small"),
-    ("AVERAGEIFS", "Average net value of Groceries orders",
-     '=AVERAGEIFS(Orders!$L:$L,Orders!$J:$J,"Groceries")', round(avg_groc_net, 2)),
+    ("IF (nested)", f"Size label for the first order's quantity ({_q0})",
+     '=IF(Orders!D2>=10,"Bulk",IF(Orders!D2>=5,"Medium","Small"))', _size0),
+    ("AVERAGEIFS", f"Average net value of {_lab_cat} orders",
+     f'=AVERAGEIFS(Orders!$L:$L,Orders!$J:$J,"{_lab_cat}")', round(avg_groc_net, 2)),
     ("TEXT", "Format a date as text",
      '=TEXT(DATE(2026,10,1),"dd-mmm-yyyy")', "01-Oct-2026"),
     ("CONCAT", "Join order ID and product name",
-     '=_xlfn.CONCAT(Orders!A2," - ",Orders!G2)', "ORD-001 - Washing Powder 3kg"),
+     '=_xlfn.CONCAT(Orders!A2," - ",Orders!G2)',
+     f"{orders[0]['order_id']} - {name_of[_lab_pid]}"),
 ]
 for row in lab_rows:
     lab.append(list(row))
@@ -171,5 +195,5 @@ lab.column_dimensions["D"].width = 34
 wb.save(OUT)
 print(f"Wrote {OUT} ({OUT.stat().st_size:,} bytes)")
 print(f"Gross {sum(price[o['product_id']] * int(o['qty']) for o in orders):,} | "
-      f"Groceries gross {gross_groc:,} | Clifton orders {clifton_n} | "
-      f"Avg Groceries net {round(avg_groc_net, 2)}")
+      f"{_lab_cat} gross {gross_groc:,} | {_lab_region} orders {clifton_n} | "
+      f"Avg {_lab_cat} net {round(avg_groc_net, 2)}")

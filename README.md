@@ -26,11 +26,11 @@ VLOOKUP work in every version) · Python (openpyxl builder)
 | 1 | XLOOKUP | Product name from ID `PR-04` | Washing Powder 3kg |
 | 2 | INDEX + MATCH | Price from ID `PR-04` | PKR 1,250 |
 | 3 | VLOOKUP | Supplier from ID `PR-04` (exact match) | CleanHome Ltd |
-| 4 | SUMIFS | Gross sales, Groceries only | PKR 46,020 |
-| 5 | COUNTIFS | Orders from Clifton only | 10 |
+| 4 | SUMIFS | Gross sales, Household only (first order's category) | PKR 25,790 |
+| 5 | COUNTIFS | Orders from Saddar only (first order's region) | 8 |
 | 6 | IFS | Discount rate for quantity 12 | 10% |
 | 7 | IF (nested) | Size label for quantity 4 | Small |
-| 8 | AVERAGEIFS | Average net value, Groceries orders | PKR 5,004.44 |
+| 8 | AVERAGEIFS | Average net value, Household orders | PKR 4,016.58 |
 | 9 | TEXT | Date formatted as text | 01-Oct-2026 |
 | 10 | CONCAT | Order ID + product name joined | ORD-001 - Washing Powder 3kg |
 
@@ -43,7 +43,7 @@ VLOOKUP work in every version) · Python (openpyxl builder)
 | `data/orders_SAMPLE.csv` | The 30 SAMPLE Oct 2026 orders |
 | `src/generate_sample_data.py` | Generates the sample CSVs (deterministic, seed 42) |
 | `src/build_workbook.py` | Builds the workbook with live formulas throughout |
-| `src/checks.py` | Checks as code — 38 checks, all passing |
+| `src/checks.py` | Checks as code — 40 checks, all passing |
 | `requirements.txt` | Pinned Python dependency (`openpyxl==3.1.2`) |
 
 ## Verified numbers
@@ -56,9 +56,9 @@ VLOOKUP work in every version) · Python (openpyxl builder)
 | Orders with a discount | 12 (5 at 10%, 7 at 5%) |
 | Top category by gross | Groceries, PKR 46,020 |
 | Top region by gross | Clifton, PKR 40,100 |
-| Checks | 38 passing (`python3 src/checks.py`) |
+| Checks | 40 passing (`python3 src/checks.py`) |
 
-Verification: `python3 src/checks.py` (38 checks pass: 31 formula /
+Verification: `python3 src/checks.py` (40 checks pass: 31 formula /
 value checks plus 7 LibreOffice recalc checks that prove the formulas
 actually compute the numbers above) plus an independent reopen of the
 workbook — 5 sheets in order, all 30 Orders rows carrying all 6

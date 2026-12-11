@@ -87,10 +87,17 @@ check("Lab XLOOKUP expects Washing Powder 3kg",
       lab_expected.get("XLOOKUP") == "Washing Powder 3kg")
 check("Lab INDEX+MATCH expects 1250", lab_expected.get("INDEX + MATCH") == 1250)
 check("Lab VLOOKUP expects CleanHome Ltd", lab_expected.get("VLOOKUP") == "CleanHome Ltd")
-check("Lab SUMIFS expects 46020", lab_expected.get("SUMIFS") == 46020)
-check("Lab COUNTIFS expects Clifton count",
-      lab_expected.get("COUNTIFS") == sum(1 for o in orders if o["region"] == "Clifton"))
-check("Lab AVERAGEIFS expects 5004.44", lab_expected.get("AVERAGEIFS") == 5004.44)
+check("Lab SUMIFS expects Household gross 25790",
+      lab_expected.get("SUMIFS") == 25790)
+check("Lab COUNTIFS expects Saddar count",
+      lab_expected.get("COUNTIFS") == sum(1 for o in orders if o["region"] == "Saddar"))
+check("Lab AVERAGEIFS expects 4016.58", lab_expected.get("AVERAGEIFS") == 4016.58)
+check("Summary category rows cover every product category",
+      {summ.cell(row=r, column=1).value for r in range(10, 15)}
+      == {p["category"] for p in products})
+check("Summary region rows cover every order region",
+      {summ.cell(row=r, column=1).value for r in range(17, 21)}
+      == {o["region"] for o in orders})
 check("Lab CONCAT expects ORD-001 - Washing Powder 3kg",
       lab_expected.get("CONCAT") == "ORD-001 - Washing Powder 3kg")
 check("Lab IFS expects 0.1 for quantity 12",
@@ -161,8 +168,8 @@ if rw is not None:
                 round(sum(price[o["product_id"]] * int(o["qty"])
                           * (1 - disc(int(o["qty"]))) for o in orders
                           if cat_of[o["product_id"]] == c), 2)]
-               for c in ["Groceries", "Household", "Electronics",
-                         "Stationery", "Personal Care"]]
+               for c in [summ.cell(row=r, column=1).value
+                         for r in range(10, 15)]]
     check("recalc: category table",
           all(cr[0] == er[0] and cr[1] == er[1] and cr[2] == er[2]
               and close(cr[3], er[3]) for cr, er in zip(cat_rows, exp_cat)),
@@ -173,7 +180,8 @@ if rw is not None:
                 sum(1 for o in orders if o["region"] == reg),
                 sum(price[o["product_id"]] * int(o["qty"]) for o in orders
                     if o["region"] == reg)]
-               for reg in ["Gulshan", "Saddar", "Clifton", "North Nazimabad"]]
+               for reg in [summ.cell(row=r, column=1).value
+                           for r in range(17, 21)]]
     check("recalc: region table", reg_rows == exp_reg, f"got {reg_rows}")
     rord = rw["Orders"]
     rows_ok = True
@@ -192,17 +200,18 @@ if rw is not None:
     check("recalc: all 30 Orders rows G-L match the CSVs", rows_ok,
           str(rows_bad[:3]))
     rlab = rw["Formula Lab"]
+    _lab_cat = cat_of[orders[0]["product_id"]]
     groc_gross = sum(price[o["product_id"]] * int(o["qty"]) for o in orders
-                   if cat_of[o["product_id"]] == "Groceries")
+                   if cat_of[o["product_id"]] == _lab_cat)
     groc_net = [price[o["product_id"]] * int(o["qty"])
                 * (1 - disc(int(o["qty"]))) for o in orders
-                if cat_of[o["product_id"]] == "Groceries"]
+                if cat_of[o["product_id"]] == _lab_cat]
     q0 = int(orders[0]["qty"])
     exp_lab = {
         "INDEX + MATCH": price["PR-04"],
         "VLOOKUP": supp_of["PR-04"],
         "SUMIFS": groc_gross,
-        "COUNTIFS": sum(1 for o in orders if o["region"] == "Clifton"),
+        "COUNTIFS": sum(1 for o in orders if o["region"] == orders[0]["region"]),
         "IFS": 0.1,
         "IF (nested)": "Bulk" if q0 >= 10 else "Medium" if q0 >= 5 else "Small",
         "AVERAGEIFS": round(sum(groc_net) / len(groc_net), 2),
